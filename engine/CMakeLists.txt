@@ -43,6 +43,12 @@ set(BGFX_BUILD_TOOLS ON CACHE BOOL "Build bgfx tools")
 set(BGFX_INSTALL OFF CACHE BOOL "Enable bgfx installation")
 FetchContent_MakeAvailable(bgfx)
 
+# Add spirv-tools include path globally for bgfx's internal targets
+FetchContent_GetProperties(bgfx)
+if(bgfx_SOURCE_DIR)
+    include_directories(${bgfx_SOURCE_DIR}/3rdparty/spirv-tools/source)
+endif()
+
 
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
 
@@ -57,13 +63,13 @@ add_library(nyanthu_engine
 if (APPLE)
     target_sources(nyanthu_engine PRIVATE
         engine/src/platform/platform_utils_macos.mm
-        engine/src/renderer_metal.mm
+        engine/src/renderer_opengl.cpp
     )
     target_link_libraries(nyanthu_engine PUBLIC
         "-framework Cocoa"
-        "-framework Metal"
-        "-framework QuartzCore"
-        "-framework MetalKit"
+        "-framework OpenGL"
+        "-framework IOKit"
+        "-framework CoreVideo"
     )
 elseif(UNIX AND NOT APPLE)
     target_sources(nyanthu_engine PRIVATE
@@ -115,35 +121,42 @@ endif()
 # target_compile_definitions(hello_world PRIVATE GLFW_INCLUDE_NONE GLFW_EXPOSE_NATIVE_COCOA)
 
 
-# Add a custom target to compile shaders
-add_custom_target(compile_shaders ALL)
-
+# --- Shader Compilation ---
 set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
 set(SHADER_BUILD_DIR ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_BUILD_DIR})
 
-set(SHADER_COMPILER ${bgfx_BINARY_DIR}/bin/shaderc)
+# This should be a target from the bgfx build
+set(SHADER_COMPILER shaderc)
 
 file(GLOB SHADERS ${SHADER_DIR}/*.sc)
 
+set(SHADER_OUTPUTS)
 foreach(SHADER ${SHADERS})
-    get_filename_component(SHADER_NAME ${SHADER} NAME_WE)
-    set(SHADER_TYPE)
-    if(SHADER_NAME MATCHES "^vs_")
-        set(SHADER_TYPE "vertex")
-    elseif(SHADER_NAME MATCHES "^fs_")
-        set(SHADER_TYPE "fragment")
+    if(NOT "${SHADER}" MATCHES ".*varying\\.def\\.sc")
+        get_filename_component(SHADER_NAME ${SHADER} NAME_WE)
+        set(SHADER_TYPE)
+        if(SHADER_NAME MATCHES "^vs_")
+            set(SHADER_TYPE "vertex")
+        elseif(SHADER_NAME MATCHES "^fs_")
+            set(SHADER_TYPE "fragment")
+        endif()
+
+        set(OUTPUT_SHADER_DIR ${SHADER_BUILD_DIR}/opengl)
+        file(MAKE_DIRECTORY ${OUTPUT_SHADER_DIR})
+        set(OUTPUT_SHADER ${OUTPUT_SHADER_DIR}/${SHADER_NAME}.bin)
+
+        add_custom_command(
+            OUTPUT ${OUTPUT_SHADER}
+            COMMAND ${SHADER_COMPILER} -f ${SHADER} -o ${OUTPUT_SHADER} --type ${SHADER_TYPE} --platform osx -p 150 --varyingdef ${SHADER_DIR}/varying.def.sc -i ${bgfx_SOURCE_DIR}/bgfx/src
+            DEPENDS ${SHADER}
+            COMMENT "Compiling ${SHADER_NAME} for OpenGL"
+        )
+        list(APPEND SHADER_OUTPUTS ${OUTPUT_SHADER})
     endif()
-
-    set(OUTPUT_SHADER ${SHADER_BUILD_DIR}/${SHADER_NAME}.bin)
-
-    add_custom_command(
-        TARGET compile_shaders
-        COMMAND ${SHADER_COMPILER} -f ${SHADER} -o ${OUTPUT_SHADER} --type ${SHADER_TYPE} --platform osx -p metal
-        DEPENDS ${SHADER}
-        COMMENT "Compiling ${SHADER_NAME}"
-    )
 endforeach()
+
+add_custom_target(compile_shaders DEPENDS ${SHADER_OUTPUTS})
 
 # add_dependencies(hello_world compile_shaders)
 

@@ -1,9 +1,10 @@
 #pragma once
 
-#include "renderer.h"
-#include "audio.h"
-
 #include <memory>
+#include <flecs.h>
+#include "components.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 // Forward declare GLFWwindow
 struct GLFWwindow;
@@ -20,17 +21,19 @@ public:
     bool isRunning();
 
     void pollEvents();
-    void beginFrame();
-    void endFrame();
+    void progress(); // Replaces beginFrame/endFrame
 
-    IRenderer& getRenderer();
-    Audio& getAudio();
+    // New API
+    flecs::world& getWorld() { return m_world; }
+    flecs::entity createEntity(const char* name = nullptr);
+    void setTransform(flecs::entity e, glm::vec3 pos, glm::quat rot, glm::vec3 scale);
+
 
 private:
     GLFWwindow* m_window;
-    std::unique_ptr<IRenderer> m_renderer;
-    std::unique_ptr<Audio> m_audio;
     bool m_isRunning = true;
+
+    flecs::world m_world;
 };
 
 } // namespace nyanchu

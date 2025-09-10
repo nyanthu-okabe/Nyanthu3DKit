@@ -1,33 +1,36 @@
 #pragma once
 
-#include "renderer.h" // Include the IRenderer interface
 #include <bgfx/bgfx.h>
 #include <cstdint>
+#include "components.h"
 
 // Forward declare GLFWwindow
 struct GLFWwindow;
 
 namespace nyanchu {
 
-// Concrete BGFX implementation
-class RendererBGFX : public IRenderer
-{
+class RendererBGFX {
 public:
     RendererBGFX();
-    ~RendererBGFX() override;
+    ~RendererBGFX();
 
-    bool initialize(GLFWwindow* window, uint32_t width, uint32_t height) override;
-    void render() override;
-    void shutdown() override;
+    bool initialize(GLFWwindow* window, uint32_t width, uint32_t height);
+    void shutdown();
 
-    void drawMesh(const char* meshName) override;
+    void beginFrame();
+    void draw(const Transform& transform, const Mesh& mesh);
+    void endFrame();
 
 private:
-    bgfx::VertexBufferHandle m_vbh;
-    bgfx::ProgramHandle m_program;
+    const bgfx::Memory* loadShader(const char* _name);
 
-    // Helper function to load shader binaries
-    static const bgfx::Memory* loadShader(const char* _name);
+    bgfx::VertexLayout m_vertexLayout;
+    bgfx::VertexBufferHandle m_vbh;
+    bgfx::IndexBufferHandle m_ibh;
+    bgfx::ProgramHandle m_program;
+    
+    uint32_t m_width;
+    uint32_t m_height;
 };
 
 } // namespace nyanchu

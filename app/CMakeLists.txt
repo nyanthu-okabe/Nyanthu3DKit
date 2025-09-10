@@ -32,13 +32,11 @@ if(APPLE)
     )
 endif()
 
-# This assumes the shaders are copied to the build output directory of the game
-# We might need to adjust the main CMakeLists.txt to handle this better
-# For now, let's add a command to copy the shaders from the engine's build dir
+# This command copies the compiled shaders to the game's output directory
 add_custom_command(
     TARGET game
     POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_SOURCE_DIR}/engine/shaders
-    $<TARGET_FILE_DIR:game>/shaders
+    ${CMAKE_BINARY_DIR}/shaders/opengl
+    $<TARGET_FILE_DIR:game>/shaders/opengl
 )
